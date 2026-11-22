@@ -1,8 +1,7 @@
 "use strict";
 /* MintGauge — pre-token launch radar. Reads ../board.json (written next to
-   this folder by the entry program, main.ts) and model-data.js (window.MODEL).
-   The page re-derives every number it shows from board.json and prints a
-   self-verification seal: if the page and the file disagree, the seal says so. */
+   this folder by main.ts) and model-data.js (window.MODEL); re-derives every
+   number it shows from board.json and prints a self-verification seal. */
 const M = window.MODEL;
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -12,7 +11,7 @@ function fmt(v){ if(v==null) return "—"; const a=Math.abs(v);
 function fmtFull(v){ return "$" + Math.round(v).toLocaleString("en-US"); }
 function sgn(v){ return (v<0?"−$":"+$") + Math.abs(Math.round(v)).toLocaleString("en-US"); }
 function pct(v){ if(v==null) return "—"; return (v>0?"+":"")+v.toFixed(1)+"%"; }
-function ageTxt(d){ if(d==null) return "—"; if(d<365) return Math.round(d/30)+" mo"; return (d/365).toFixed(1)+" y"; }
+function ageTxt(d){ if(d==null) return "no date"; if(d<365) return Math.round(d/30)+" mo"; return (d/365).toFixed(1)+" y"; }
 
 /* --- compact SHA-256 (FIPS 180-4), used only for the board seal --- */
 function sha256(ascii){
@@ -65,8 +64,7 @@ async function loadBoard(){
   throw new Error("board.json not found");
 }
 
-/* --- header, evidence panel, seal --- */
-const ACCT_COLORS=["oklch(0.78 0.16 195)","oklch(0.62 0.05 250)","oklch(0.55 0.10 230)","oklch(0.68 0.08 280)","oklch(0.70 0.19 25)","oklch(0.83 0.15 85)","oklch(0.80 0.16 150)"];
+/* --- header, evidence zone, seal --- */
 function renderHead(board){
   const total=board.rows.reduce((s,r)=>s+r.implied_value_usd,0);
   const medOdds=board.rows.map(r=>r.token_odds).sort((a,b)=>a-b)[Math.floor(board.rows.length/2)];
@@ -76,21 +74,27 @@ function renderHead(board){
   $("#stats").innerHTML=stats.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("");
   const V=M.validation, O=M.odds, B=M.bands;
   $("#valstrip").innerHTML=
-    [["Value miss — leave-one-out","×"+V.loo.model.toFixed(2),"fit without it; flat multiple ×"+V.loo.flat.toFixed(2)],
+    [["Value miss — leave-one-out","×"+V.loo.model.toFixed(2),"each protocol priced by a fit without it; flat multiple ×"+V.loo.flat.toFixed(2)],
      ["Value miss — walk-forward","×"+V.wf.model.toFixed(2),"earlier listings price later ones ("+V.wf_n+" points); flat ×"+V.wf.flat.toFixed(2)],
-     ["Value miss — holdout","×"+V.holdout.model.toFixed(2),V.repeats+" repeated 80/20 splits; flat multiple ×"+V.holdout.flat.toFixed(2)],
      ["Token-odds Brier — ten-fold",O.brier_cv.toFixed(3),"base rate "+O.brier_base.toFixed(3)+"; calibration slope "+O.calib_slope.toFixed(2)],
-     ["Band coverage — leave-one-out",B.coverage[0].a+"% / "+B.coverage[0].b+"%","caps inside P25–P75 / P10–P90 vs 50% / 80% claims"],
-     ["⚠ Odds calibration — WF","slope "+O.wf_slope.toFixed(2),"in time: over-confident; Brier "+O.brier_wf.toFixed(3)+" vs "+O.brier_wf_base.toFixed(3)]]
-    .map(([k,v,s],i)=>`<div${i===5?' class="warn"':""}><span class="vk">${esc(k)}</span><b>${esc(v)}</b><span class="vs">${esc(s)}</span></div>`).join("");
+     ["Token-odds Brier — walk-forward",O.brier_wf.toFixed(3)+" vs "+O.brier_wf_base.toFixed(3),"in time too — slope "+O.wf_slope.toFixed(2)+", over-confident, printed not hidden"]]
+    .map(([k,v,s])=>`<div><span class="vk">${esc(k)}</span><b>${esc(v)}</b><span class="vs">${esc(s)}</span></div>`).join("");
   $("#asof").textContent=M.as_of;
-  $("#acctbar").innerHTML=M.exclusions.map((e,i)=>`<i style="width:${(e.n/M.n_snapshot*100).toFixed(2)}%;background:${ACCT_COLORS[i%ACCT_COLORS.length]}" title="${esc(e.reason)}: ${e.n}"></i>`).join("");
-  $("#acctleg").innerHTML=M.exclusions.map((e,i)=>`<span><span class="sw" style="background:${ACCT_COLORS[i%ACCT_COLORS.length]}"></span>${esc(e.reason.split(" (")[0])} <b>${e.n}</b></span>`).join("");
+  $("#acctline").innerHTML=`<b>${M.n_snapshot} accounted for:</b> `+
+    M.exclusions.map(e=>`${esc(e.reason.split(" (")[0])} <b>${e.n}</b>`).join(" · ");
   const verdictTxt={base:"base model",kept:"KEPT","not-kept":"tested, not kept","passed-not-adopted":"passed both tests — not adopted"};
   const ablHead=`<tr><th>Term (added to the base, one at a time)</th><th class="n">Holdout</th><th class="n">Leave-one-out</th><th class="n">Walk-forward</th><th>Verdict</th></tr>`;
   const ablRow=a=>`<tr><td>${esc(a.t)}</td><td class="n">×${a.h.toFixed(2)}</td><td class="n">×${a.loo.toFixed(2)}</td><td class="n">×${a.wf.toFixed(2)}</td><td class="v ${a.v}">${verdictTxt[a.v]}</td></tr>`;
-  $("#ablation").innerHTML=ablHead+[0,1,4,10,14,16].map(i=>ablRow(M.ablation[i])).join("");
+  const ablMini=a=>`<tr><td>${esc(a.t)}</td><td class="n">×${a.loo.toFixed(2)}</td><td class="n">×${a.wf.toFixed(2)}</td><td class="v ${a.v}">${a.v==="kept"?"KEPT":a.v==="base"?"base":"✗"}</td></tr>`;
+  $("#ablation").innerHTML=`<tr><th>Term</th><th class="n">LOO</th><th class="n">WF</th><th></th></tr>`+
+    [0,1,2,10,17,20].map(i=>ablMini(M.ablation[i])).join("");
   $("#ablation-full").innerHTML=ablHead+M.ablation.map(ablRow).join("");
+  $("#oddsmini").innerHTML=`<tr><th>Feature set</th><th class="n">Brier</th></tr>`+
+    [0,1,2,3,7].map(i=>`<tr><td>${esc(O.ablation[i][0])}</td><td class="n">${O.ablation[i][1].toFixed(3)}</td></tr>`).join("")+
+    `<tr><td>Base rate (no model)</td><td class="n">${O.brier_base.toFixed(3)}</td></tr>`;
+  $("#rangemini").innerHTML=`<tr><th>Coverage test</th><th class="n">P25–75</th><th class="n">P10–90</th></tr>`+
+    B.coverage.map(c=>`<tr><td>${esc(c.t.replace(/ \(n.*$/,""))}</td><td class="n">${c.a}%</td><td class="n">${c.b}%</td></tr>`).join("")+
+    `<tr><td colspan="3" class="note">Claims 50% / 80%. Widths: inner ×${B.width75}, outer ×${B.width90}.</td></tr>`;
 }
 function seal(board, text){
   const rs=board.rows; const bad=[]; const good=[];
@@ -117,8 +121,15 @@ function seal(board, text){
 /* --- board table --- */
 const COLS=[
   {k:"rank",t:"Rank"},{k:"name",t:"Protocol"},{k:"tvl_usd",t:"TVL"},{k:"change_7d",t:"7d"},
-  {k:"age_days",t:"Age"},{k:"token_odds",t:"Token odds"},{k:"value_if_launches_usd",t:"If it launches"},
-  {k:"implied_value_usd",t:"Implied value"},{k:"net",t:"Net of fees"},{k:"nph",t:"Net / hour"},{k:"farm_verdict",t:"Farm"}];
+  {k:"age_days",t:"Age"},{k:"token_odds",t:"Token odds"},{k:"value_if_launches_usd",t:"If launches"},
+  {k:"implied_value_usd",t:"Implied"},{k:"range",t:"Range"},{k:"net",t:"Net"},{k:"nph",t:"Net/h"},{k:"farm_verdict",t:"Farm"},{k:"plan",t:"Plan"}];
+/* Hands-on hours of a row's own farm plan, from the steps' printed times. */
+function planHours(r){
+  let once=0, wk=0;
+  for(const st of r.farm_steps){ const m=st.match(/Time: (\d+) min(\/week)?\./);
+    if(m){ if(m[2]) wk+=+m[1]; else once+=+m[1]; } }
+  return (once+wk*r.hold_days/7)/60;
+}
 let bandMin=0, bandMax=1;
 function buildHead(){
   $("#thead").innerHTML="<tr>"+COLS.map(c=>{
@@ -133,6 +144,8 @@ function buildHead(){
 function sortVal(r,k){
   if(k==="net") return r._s.net;
   if(k==="nph") return r._s.nph;
+  if(k==="range") return r.rank_lo;
+  if(k==="plan") return r._ph;
   const v=r[k]; return v==null?-1e18:v;
 }
 function matches(r){
@@ -160,12 +173,14 @@ function rowEl(r){
     `<span class="pmeta">${esc(r.category||"—")} · ${esc((r.chains||[])[0]||"")}${(r.chains||[]).length>1?" +"+(r.chains.length-1):""}</span></td>`+
     `<td>${fmt(r.tvl_usd)}</td><td>${chg}</td><td>${ageTxt(r.age_days)}</td>`+
     `<td>${Math.round(r.token_odds*100)}%<span class="oddsbar"><i style="width:${(r.token_odds*100).toFixed(0)}%"></i></span></td>`+
-    `<td><b>${fmt(r.value_if_launches_usd)}</b><span class="bandbar"><s style="left:${wlo}%;width:${Math.max(whi-wlo,1)}%"></s><i style="left:${lo}%;width:${Math.max(hi-lo,1.5)}%"></i><b style="left:${mid}%"></b></span>`+
-    `<span class="bandtxt">${fmt(r.band_lo_usd)} – ${fmt(r.band_hi_usd)}</span></td>`+
+    `<td><b>${fmt(r.value_if_launches_usd)}</b><span class="bandrow"><span class="bandbar"><s style="left:${wlo}%;width:${Math.max(whi-wlo,1)}%"></s><i style="left:${lo}%;width:${Math.max(hi-lo,1.5)}%"></i><b style="left:${mid}%"></b></span>`+
+    `<span class="bandtxt">${fmt(r.band_lo_usd)} – ${fmt(r.band_hi_usd)}</span></span></td>`+
     `<td><b>${fmt(r.implied_value_usd)}</b></td>`+
+    `<td>${r.rank_lo}–${r.rank_hi}</td>`+
     `<td class="${s.net>=0?"netpos":"netneg"}">${sgn(s.net)}</td>`+
     `<td class="${s.nph>=0?"netpos":"netneg"}">${sgn(s.nph)}</td>`+
-    `<td><span class="chip ${s.verdict}">${s.verdict}</span></td>`;
+    `<td><span class="chip ${s.verdict}">${s.verdict}</span><span class="pmeta">drop ${fmt(s.gross)} − fees ${fmt(s.cash)}</span></td>`+
+    `<td class="plancell"><span class="pmeta">${r.farm_steps.length} steps · ${r.hold_days} d hold</span><span class="pmeta">fees ≈ ${fmtFull(r.farm_cash_cost_usd)} · ${r._ph.toFixed(1)} h</span></td>`;
   tr.addEventListener("click",()=>openDetail(r));
   return tr;
 }
@@ -189,7 +204,7 @@ function renderChips(){
   document.querySelectorAll("[data-verd]").forEach(b=>b.addEventListener("click",()=>{
     state.verd=b.dataset.verd; renderChips(); renderBoard(); }));
   const med=rows.map(r=>r._s.net).sort((a,b)=>a-b)[Math.floor(rows.length/2)];
-  $("#scenread").innerHTML=`At this scenario: <b>${counts.FARM} FARM</b> · <b>${counts.MARGINAL} MARGINAL</b> · <b>${counts.SKIP} SKIP</b> · median net <b>${sgn(med)}</b> · a T-bill pays <b>${fmtFull(S.size*TBILL*S.weeks/52)}</b> on ${fmtFull(S.size)} over ${S.weeks} weeks`;
+  $("#scenread").innerHTML=`At this scenario: <b>${counts.FARM} FARM</b> · <b>${counts.MARGINAL} MARGINAL</b> · <b>${counts.SKIP} SKIP</b> · median net <b>${sgn(med)}</b> · T-bill pays <b>${fmtFull(S.size*TBILL*S.weeks/52)}</b> on ${fmtFull(S.size)} <span class="scennote">— gross = (plan ÷ TVL) × drop × implied, net of costs; net/h: 85 min + 15 min/wk hands-on.</span>`;
 }
 
 /* --- live comps view --- */
@@ -212,7 +227,7 @@ function setView(v){
   const isMethod=v==="method";
   $("#methodview").hidden=!isMethod;
   $(".tablewrap").style.display=isMethod?"none":"";
-  $("#boardcap").textContent = v==="pre" ? "Pre-token protocols ranked by implied launch value (value if it launches × token odds)"
+  $("#captext").textContent = v==="pre" ? "Pre-token protocols ranked by implied launch value (value if it launches × token odds)"
     : "Traded protocols used to fit the curve (reference — not ranked)";
   if(v==="pre"){ buildHead(); renderBoard(); } else if(v==="live"){ renderLive(); }
   else updateShown(0);
@@ -227,7 +242,7 @@ function renderMethod(){
     `An ordinary-least-squares log-log fit on the ${M.n_calibration} snapshot protocols that already trade (R² ${F.r2}); the curvature term bends the effective slope from ${eff(5e7)} at $50M of TVL to ${eff(2.8e9)} at $2.8B. `+
     `Category premiums are each category's mean residual, shrunk toward 1.00 by n/(n+${M.shrink_k}). `+
     `A sanity cap holds every value at or below ${M.cap_ratio}× TVL — the ${M.cap_percentile}th percentile of traded comps' value/TVL — and binds ${M.n_capped} of ${M.board.rows} rows on this snapshot. `+
-    `Implied value then multiplies by the token odds from the second model (right). Bands are cross-fitted residual quantiles, so the spread on the board is the spread the tests actually measured — not parameter wobble alone.`;
+    `Implied value then multiplies by the token odds from the second model (right). Bands are cross-fitted residual quantiles, so the board's spread is the measured one — not parameter wobble alone.`;
   drawScatter();
   const O=M.odds;
   $("#oddsev").innerHTML=
@@ -236,7 +251,7 @@ function renderMethod(){
     `<tr><td>Brier score, walk-forward</td><td class="n">${O.brier_wf.toFixed(3)}</td><td class="n">${O.brier_wf_base.toFixed(3)}</td></tr>`+
     `<tr><td>AUC, ten-fold / walk-forward</td><td class="n">${O.auc_cv.toFixed(2)} / ${O.auc_wf.toFixed(2)}</td><td class="n">0.50</td></tr>`+
     `<tr><td>Calibration, out-of-fold</td><td class="n">slope ${O.calib_slope.toFixed(2)}</td><td class="n">intercept ${O.calib_intercept>=0?"+":""}${O.calib_intercept.toFixed(2)}</td></tr></table>`+
-    `<div class="warnbox"><b>Printed warning:</b> forward in time the odds run over-confident — the walk-forward calibration slope is only ${O.wf_slope.toFixed(2)}, because recently listed protocols have had little time to launch and the age feature only partly corrects for it. The odds still beat the base rate on Brier in both protocols, so they are used — with this warning attached, not buried.</div>`+
+    `<div class="warnbox"><b>Printed warning:</b> forward in time the odds run over-confident — the walk-forward calibration slope is only ${O.wf_slope.toFixed(2)}, because recent listings have had little time to launch and age only partly corrects for it. The odds still beat the base rate on Brier in both protocols, so they are used — with this warning attached, not buried.</div>`+
     `<p class="note">A ridge logit (λ = ${O.lambda}, picked on a grid by ten-fold Brier) fitted on all ${M.n_snapshot} protocols: outcome = already records a token (${Math.round(O.base_rate*M.n_snapshot)}) vs pre-token. Features: log age without a token, ln TVL, 7-day growth, log chain count, category. TVL alone scores at the base rate — the signal lives in category and age.</p>`;
   $("#deciles").innerHTML=O.deciles.map((d,i)=>
     `<div class="decrow"><span>D${i+1}</span><span class="decbar"><i style="width:${(d[0]*100).toFixed(0)}%"></i><b style="left:${(d[1]*100).toFixed(0)}%"></b></span><span>pred ${d[0].toFixed(2)} · real ${d[1].toFixed(2)}</span></div>`).join("")+
@@ -266,8 +281,9 @@ function drawScatter(){
     pts+=`${X(t).toFixed(1)},${Y(f(t)*mult).toFixed(1)} `; } return pts; };
   let s=`<svg viewBox="0 0 ${W} ${Hh}">`;
   s+=`<rect x="${pl}" y="${pt}" width="${W-pl-pr}" height="${Hh-pt-pb}" fill="none" stroke="oklch(0.32 0.03 255)"/>`;
-  for(let e=x0;e<=x1;e+=2) s+=`<text x="${X(Math.pow(10,e))}" y="${Hh-8}" fill="oklch(0.72 0.02 250)" font-size="9" text-anchor="middle">$1e${e}</text>`;
-  s+=`<text x="6" y="${pt+8}" fill="oklch(0.72 0.02 250)" font-size="9">mcap →</text>`;
+  s+=`<g fill="oklch(0.72 0.02 250)" font-size="9">`;
+  for(let e=x0;e<=x1;e+=2) s+=`<text x="${X(Math.pow(10,e))}" y="${Hh-8}" text-anchor="middle">$1e${e}</text>`;
+  s+=`<text x="6" y="${pt+8}">mcap →</text></g>`;
   s+=`<polygon fill="oklch(0.55 0.10 195)" fill-opacity="0.13" stroke="none" points="${line(Math.exp(M.bands.q75))}${line(Math.exp(M.bands.q25)).split(" ").filter(Boolean).reverse().join(" ")}"/>`;
   cs.forEach(c=>{ s+=`<circle cx="${X(c.t).toFixed(1)}" cy="${Y(c.m).toFixed(1)}" r="2.4" fill="oklch(0.78 0.16 195)" fill-opacity="0.55"/>`; });
   s+=`<polyline fill="none" stroke="oklch(0.83 0.15 85)" stroke-width="1.6" points="${line(1)}"/>`;
@@ -324,7 +340,7 @@ function openDetail(r){
     `<dt><b>Implied value (ranked)</b></dt><dd><b>${fmtFull(r.implied_value_usd)}</b></dd></dl>`+
     `<h3>Why these odds — the logit's contributions</h3>`+
     op.parts.map(p=>`<div class="contrib"><span>${esc(p.n)}</span><span class="cb${p.c<0?" neg":""}"><i style="left:${p.c<0?(50-Math.abs(p.c)/maxAbs*48):50}%;width:${(Math.abs(p.c)/maxAbs*48).toFixed(1)}%"></i></span><span class="cv">${p.c>=0?"+":"−"}${Math.abs(p.c).toFixed(2)}</span></div>`).join("")+
-    `<p class="note">Contributions in log-odds points around the intercept; they sum to this row's fitted odds of ${(op.odds*100).toFixed(0)}% (board prints ${Math.round(r.token_odds*100)}%). The snapshot base rate is ${Math.round(M.odds.base_rate*100)}%. Remember the printed warning: forward in time these odds run over-confident (walk-forward calibration slope ${M.odds.wf_slope.toFixed(2)}).</p>`+
+    `<p class="note">Contributions in log-odds points around the intercept; they sum to this row's fitted odds of ${(op.odds*100).toFixed(0)}% (board prints ${Math.round(r.token_odds*100)}%). The snapshot base rate is ${Math.round(M.odds.base_rate*100)}%. Printed warning applies: forward in time these odds run over-confident (WF slope ${M.odds.wf_slope.toFixed(2)}).</p>`+
     `<h3>Nearest traded peers — actual caps vs the same model</h3>`+
     `<table class="peers"><tr><th>Peer</th><th>TVL</th><th>Actual cap</th><th>Cap/TVL</th><th>Model value</th><th>Actual ÷ model</th></tr>`+
     peers(r).map(({c,model})=>`<tr><td><b>${esc(c.n)}</b> <span class="pmeta">${esc(c.c||"")}</span></td><td>${fmt(c.t)}</td><td>${fmt(c.m)}</td><td>×${(c.m/c.t).toFixed(2)}</td><td>${fmt(model)}</td><td>×${(c.m/model).toFixed(2)}</td></tr>`).join("")+`</table>`+
@@ -353,6 +369,7 @@ function closeDetail(){ $("#detailview").hidden=true; $("#boardview").hidden=fal
 /* --- wiring --- */
 function init(board, text){
   rows=board.rows;
+  rows.forEach(r=>{ r._ph=planHours(r); });
   bandMin=Math.min(...rows.map(r=>Math.log(Math.max(r.wide_lo_usd,1))));
   bandMax=Math.max(...rows.map(r=>Math.log(r.wide_hi_usd)));
   refreshScen();

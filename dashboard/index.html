@@ -12,8 +12,7 @@
   <div class="brandrow">
     <div class="brand">
       <h1>Mint<span class="acc">Gauge</span></h1>
-      <p class="tag">Pre-token launch radar — every protocol without a token, priced two ways: what it would be worth if it launches, times the odds it ever records one. Both models are fitted on the snapshot's own protocols and tested out of sample, in the open, below.</p>
-    </div>
+      <p class="tag">Pre-token launch radar — every protocol without a token, priced two ways: what it would be worth if it launches, times the odds it ever records one. Both models are fitted on the snapshot's own protocols and tested out of sample, in the open, below.</p>    </div>
     <dl class="stats" id="stats"></dl>
   </div>
   <p class="seal" id="seal">Verifying page against board.json…</p>
@@ -24,38 +23,37 @@
     <div class="valgrid" id="valstrip"></div>
   </section>
 
-  <section class="panel evidence" aria-label="Out-of-sample evidence">
-    <h2 class="ph">Out-of-sample evidence — printed, not promised</h2>
-    <div class="evgrid">
+  <section class="evzone" aria-label="Out-of-sample evidence">
+    <p class="acctline" id="acctline"></p>
+    <div class="ev3">
       <div>
-        <h3>All 758 snapshot protocols, accounted for</h3>
-        <div class="acct" id="acctbar" role="img" aria-label="Stacked bar accounting for all 758 protocols"></div>
-        <div class="acctleg" id="acctleg"></div>
+        <h3>Value model — terms tested (miss ×)</h3>
+        <table class="mini abl" id="ablation"></table>
       </div>
       <div>
-        <h3>Integrity checks this page runs on itself</h3>
-        <ul class="checks" id="integrity"></ul>
+        <h3>Token odds — signal carriers (Brier)</h3>
+        <table class="mini" id="oddsmini"></table>
+      </div>
+      <div>
+        <h3>Range honesty — measured coverage</h3>
+        <table class="mini" id="rangemini"></table>
       </div>
     </div>
+    <p class="evcap">A term stays only if it improves leave-one-out AND walk-forward together — full 21-row table in Method &amp; full evidence. Misses are median factors: ×3.71 = typical estimate within ×3.71 of the real cap.</p>
   </section>
 
-  <section class="panel scen" aria-label="Farm scenario">
-    <div class="scenhead">
-      <h2 class="ph">Farm scenario — the board's economics, recomputed live</h2>
-      <p class="note">Expected gross = (plan ÷ TVL) × drop share × implied value, the share of launch value assumed to reach depositors pro-rata. Net subtracts cash costs (gas + $2/wk); net/hour uses hands-on time (85 min + 15 min/wk). T-bill: 4%/yr.</p>
-    </div>
-    <div class="scengrid">
-      <label class="fld grow">Plan size <span class="fval" id="v-size"></span>
-        <input type="range" id="in-size" min="500" max="100000" step="500" value="10000">
-      </label>
-      <label class="fld grow">Drop share <span class="fval" id="v-drop"></span>
-        <input type="range" id="in-drop" min="1" max="25" step="0.5" value="7">
-      </label>
-      <label class="fld grow">Horizon <span class="fval" id="v-weeks"></span>
-        <input type="range" id="in-weeks" min="2" max="26" step="1" value="12">
-      </label>
-      <p class="scenread" id="scenread"></p>
-    </div>
+  <section class="scenbar" aria-label="Farm scenario">
+    <span class="scenlab">Farm scenario — recomputed live:</span>
+    <label class="fld">Plan size <span class="fval" id="v-size"></span>
+      <input type="range" id="in-size" min="500" max="100000" step="500" value="10000">
+    </label>
+    <label class="fld">Drop share <span class="fval" id="v-drop"></span>
+      <input type="range" id="in-drop" min="1" max="25" step="0.5" value="7">
+    </label>
+    <label class="fld">Horizon <span class="fval" id="v-weeks"></span>
+      <input type="range" id="in-weeks" min="2" max="26" step="1" value="12">
+    </label>
+    <p class="scenread" id="scenread"></p>
   </section>
 
   <div class="toolbar" role="search">
@@ -76,22 +74,16 @@
     <div class="fld">Farm verdict at scenario
       <div class="vchips" id="vchips" role="group" aria-label="Filter by farm verdict"></div>
     </div>
-    <p class="shown" id="shown" role="status"></p>
   </div>
 
   <div class="tablewrap" role="region" aria-labelledby="boardcap" tabindex="0">
     <table id="board">
-      <caption id="boardcap">Pre-token protocols ranked by implied launch value (value if it launches × token odds)</caption>
+      <colgroup><col width="48"><col width="230"><col width="74"><col width="82"><col width="74"><col width="106"><col width="158"><col width="96"><col width="72"><col width="76"><col width="72"><col width="150"><col width="152"></colgroup>
+      <caption id="boardcap"><span id="captext">Pre-token protocols ranked by implied launch value (value if it launches × token odds)</span><span class="shown" id="shown" role="status"></span></caption>
       <thead id="thead"></thead>
       <tbody id="tbody"></tbody>
     </table>
   </div>
-
-  <section class="panel evidence2" aria-label="Ablation table">
-    <h2 class="ph">Every model term, tested — a term stays only if it improves leave-one-out AND walk-forward</h2>
-    <div class="ablwrap"><table class="mini abl" id="ablation"></table></div>
-    <p class="note">Misses are median factors: ×3.71 means the typical estimate lands within a factor of 3.71 of the real market cap. Walk-forward fits only on tokens listed earlier and scores the ones listed later (47 test points) — the protocol that catches terms which merely memorise the present. The full 17-row table, including every rejection, is in the Method &amp; full evidence tab.</p>
-  </section>
 
   <section id="methodview" hidden>
     <div class="mgrid">
@@ -119,7 +111,12 @@
       <section class="panel">
         <h2 class="ph">Every term, tested — the full ablation</h2>
         <div class="ablwrap"><table class="mini abl" id="ablation-full"></table></div>
-        <p class="note">One term at a time on top of the base model, judged on leave-one-out and walk-forward together. Full per-category fits passed both tests on the median but were not adopted: the random holdout worsens (×3.67 vs ×3.55) and the leave-one-out error tail explodes (max ×2,096 vs ×922) — thin categories overfit. The clean-comps fit set owns the best walk-forward (×2.70) and a failing leave-one-out (×3.94); the gate is both tests, so it stays out too.</p>
+        <p class="note">One term at a time on the base model, judged on leave-one-out and walk-forward together. Full per-category fits passed both tests on the median but were not adopted: holdout worsens (×3.67 vs ×3.55) and the leave-one-out error tail explodes (max ×2,096 vs ×922) — thin categories overfit. Clean comps own the best walk-forward (×2.70) and a failing leave-one-out (×3.94); the gate is both tests, so it stays out too. The last four rows are the E1 subset tests: refits on narrower, snapshot-derivable comp subsets (the trick behind several top boards) plus a Huber fit — none beats the full-set model on both tests, so all 128 comps stay.</p>
+      </section>
+      <section class="panel">
+        <h2 class="ph">Integrity checks this page runs on itself</h2>
+        <ul class="checks" id="integrity"></ul>
+        <p class="note">Recomputed in your browser from the board file this page loaded: if the page and the file ever disagree, the seal in the header says so instead of passing silently.</p>
       </section>
       <section class="panel">
         <h2 class="ph">From 758 protocols to this board</h2>
@@ -142,7 +139,7 @@
 </main>
 
 <footer>
-  <p>Data: sealed DefiLlama snapshot dated <span id="asof"></span> from the bounty kit. Values are model estimates with stated uncertainty, not predictions; token odds are a fitted proxy from peer history, not a promise. Farm plans are checklists with explicit costs, times and exit rules — not financial advice.</p>
+  <p>Data: sealed DefiLlama snapshot dated <span id="asof"></span> from the bounty kit. Values are model estimates, not predictions; token odds are a fitted proxy, not a promise. Farm plans are checklists with explicit costs, times and exit rules — not financial advice.</p>
 </footer>
 
 <script src="model-data.js"></script>
